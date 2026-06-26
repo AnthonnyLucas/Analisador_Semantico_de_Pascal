@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pascal Semantic Analyzer</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar__brand">
+      <span class="topbar__icon">⬡</span>
+      <span class="topbar__title">Pascal <span class="topbar__title--accent">Analyzer</span></span>
+      <span class="topbar__badge">v1.0</span>
+    </div>
+    <div class="topbar__status" id="globalStatus">
+      <span class="status-dot status-dot--idle"></span>
+      <span class="status-text">Aguardando análise</span>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <main class="workspace">
+
+    <!-- PAINEL ESQUERDO -->
+    <aside class="panel panel--left">
+
+      <div class="panel__header">
+        <span class="panel__header-label">Código-Fonte</span>
+        <span class="panel__header-file" id="sourceFileName">—</span>
+      </div>
+
+      <div class="source-view" id="sourceView">
+        <div class="source-view__empty">
+          <div class="source-view__empty-icon">{ }</div>
+          <p>Nenhum programa carregado</p>
+        </div>
+      </div>
+
+      <!-- Seletor de arquivo -->
+      <div class="input-section">
+        <div class="input-section__header">
+          <span>Arquivo Pascal</span>
+          <button class="btn-icon" id="clearBtn" title="Limpar">✕</button>
+        </div>
+
+        <div class="file-selector">
+          <select id="fileSelect" class="file-select">
+            <option value="">— carregando arquivos… —</option>
+          </select>
+          <button class="btn-icon btn-reload" id="reloadFilesBtn" title="Recarregar lista">↺</button>
+        </div>
+
+        <div class="server-status" id="serverStatus">
+          <span class="server-status__dot"></span>
+          <span class="server-status__text">Conectando ao servidor…</span>
+        </div>
+
+        <button class="btn-primary" id="analyzeBtn" disabled>
+          <span class="btn-primary__icon">▶</span>
+          Analisar
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- PAINEL DIREITO -->
+    <section class="panel panel--right">
+
+      <nav class="phase-tabs">
+        <button class="phase-tab phase-tab--active" data-tab="lexical">
+          <span class="phase-tab__num">01</span>
+          <span class="phase-tab__name">Léxica</span>
+          <span class="phase-tab__pill" id="lexPill"></span>
+        </button>
+        <button class="phase-tab" data-tab="syntactic">
+          <span class="phase-tab__num">02</span>
+          <span class="phase-tab__name">Sintática</span>
+          <span class="phase-tab__pill" id="synPill"></span>
+        </button>
+        <button class="phase-tab" data-tab="semantic">
+          <span class="phase-tab__num">03</span>
+          <span class="phase-tab__name">Semântica</span>
+          <span class="phase-tab__pill" id="semPill"></span>
+        </button>
+      </nav>
+
+      <div class="phase-content">
+
+        <!-- ABA 01: LÉXICA -->
+        <div class="tab-panel tab-panel--active" id="tab-lexical">
+          <div class="tab-toolbar">
+            <div class="tab-toolbar__info" id="lexInfo">—</div>
+            <div class="tab-toolbar__filters" id="tokenFilters"></div>
+          </div>
+          <div class="token-table-wrap">
+            <table class="token-table">
+              <thead>
+                <tr>
+                  <th>Linha</th>
+                  <th>Tipo</th>
+                  <th>Valor</th>
+                  <th>Categoria</th>
+                </tr>
+              </thead>
+              <tbody id="tokenTableBody"></tbody>
+            </table>
+            <div class="empty-state" id="lexEmpty">
+              <p>Execute a análise para ver os tokens</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 02: SINTÁTICA -->
+        <div class="tab-panel" id="tab-syntactic">
+          <div class="tab-toolbar">
+            <div class="tab-toolbar__info" id="synInfo">—</div>
+            <div class="ast-controls">
+              <button class="btn-sm" id="replayBtn">↺ Reanimar</button>
+              <button class="btn-sm" id="fitBtn">⊡ Ajustar</button>
+              <span class="zoom-hint">Scroll para zoom · Arraste para mover</span>
+            </div>
+          </div>
+          <div class="ast-container" id="astContainer">
+            <svg id="astSvg"></svg>
+            <div class="empty-state" id="synEmpty">
+              <p>Execute a análise para ver a árvore</p>
+            </div>
+          </div>
+          <div class="ast-tooltip" id="astTooltip"></div>
+        </div>
+
+        <!-- ABA 03: SEMÂNTICA -->
+        <div class="tab-panel" id="tab-semantic">
+          <div class="semantic-layout">
+            <div class="semantic-block">
+              <div class="semantic-block__header">
+                <span class="semantic-block__icon">◈</span>
+                Tabela de Símbolos
+                <span class="semantic-block__count" id="symbolCount">0</span>
+              </div>
+              <table class="symbol-table">
+                <thead>
+                  <tr>
+                    <th>Variável</th>
+                    <th>Tipo</th>
+                    <th>Linha</th>
+                    <th>Inicializada</th>
+                  </tr>
+                </thead>
+                <tbody id="symbolTableBody"></tbody>
+              </table>
+              <div class="empty-state" id="semSymEmpty">
+                <p>Nenhum símbolo encontrado</p>
+              </div>
+            </div>
+
+            <div class="semantic-block">
+              <div class="semantic-block__header">
+                <span class="semantic-block__icon">◉</span>
+                Diagnósticos
+                <span class="semantic-block__count" id="diagCount">0</span>
+              </div>
+              <div id="diagnosticsList" class="diagnostics-list"></div>
+              <div class="empty-state" id="semDiagEmpty">
+                <p>Nenhum erro ou aviso encontrado</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
